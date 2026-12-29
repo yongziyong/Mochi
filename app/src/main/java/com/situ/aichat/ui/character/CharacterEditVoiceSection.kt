@@ -1,6 +1,7 @@
 package com.situ.aichat.ui.character
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -13,10 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.situ.aichat.R
 import com.situ.aichat.tts.SystemVoiceOption
+import com.situ.aichat.tts.VoiceGender
 import com.situ.aichat.ui.designsystem.AppButton
 import com.situ.aichat.ui.designsystem.AppButtonStyle
 import com.situ.aichat.ui.designsystem.AppDropdownField
@@ -58,25 +61,65 @@ internal fun VoiceSettingsSection(
     )
 
     // 系统音色（全局引擎=系统 TTS 时用）：从设备 TextToSpeech 列举，留空=默认 zh-CN。
+    // 引擎层已去重编号、男女分组排序；这里加分组头，展开先收键盘不遮挡。
     var sysVoiceOpen by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val selectedVoiceName = systemVoices.firstOrNull { it.id == voiceIdentifier }?.displayName
     AppDropdownField(
-        value = voiceIdentifier.ifEmpty { CharacterVoiceText.SYSTEM_VOICE_DEFAULT },
+        value = when {
+            voiceIdentifier.isEmpty() -> CharacterVoiceText.SYSTEM_VOICE_DEFAULT
+            selectedVoiceName != null -> selectedVoiceName
+            else -> voiceIdentifier
+        },
         expanded = sysVoiceOpen,
-        onExpandedChange = { open -> sysVoiceOpen = open; if (open) onLoadSystemVoices() },
+        onExpandedChange = { open ->
+            if (open) focusManager.clearFocus() // 收键盘，菜单不被遮
+            sysVoiceOpen = open
+            if (open) onLoadSystemVoices()
+        },
         label = CharacterVoiceText.SYSTEM_VOICE_LABEL,
+        supportingText = "点选即试听，点「保存」后生效",
         modifier = Modifier.fillMaxWidth(),
     ) {
         AppDropdownMenuItem(
             text = CharacterVoiceText.SYSTEM_VOICE_DEFAULT,
             selected = voiceIdentifier.isEmpty(),
-            onClick = { onUpdate { it.copy(voiceIdentifier = "") }; sysVoiceOpen = false },
+            onClick = { onUpdate { it.copy(voiceIdentifier = "") }; sysVoiceOpen = false; onPreview() },
         )
-        systemVoices.forEach { v ->
-            AppDropdownMenuItem(
-                text = "${v.displayName}  ·  ${systemVoiceQualityLabel(v.quality)}",
-                selected = voiceIdentifier == v.id,
-                onClick = { onUpdate { it.copy(voiceIdentifier = v.id) }; sysVoiceOpen = false; onPreview() },
+        if (systemVoices.isEmpty()) {
+            Text(
+                "本机没有中文系统音色，去系统设置下载语音包",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+        }
+        listOf(
+            VoiceGender.FEMALE to "女声",
+            VoiceGender.MALE to "男声",
+            VoiceGender.UNKNOWN to "其他音色",
+        ).forEach { (gender, groupTitle) ->
+            val inGroup = systemVoices.filter { it.gender == gender }
+            if (inGroup.isNotEmpty()) {
+                Text(
+                    groupTitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                inGroup.forEach { v ->
+                    AppDropdownMenuItem(
+                        text = "${v.displayName}  ·  ${systemVoiceQualityLabel(v.quality)}",
+                        selected = voiceIdentifier == v.id,
+                        onClick = {
+                            // 先写状态（保存落库读同一状态），再试听新选音色
+                            onUpdate { it.copy(voiceIdentifier = v.id) }
+                            sysVoiceOpen = false
+                            onPreview()
+                        },
+                    )
+                }
+            }
         }
     }
 

@@ -40,7 +40,8 @@ private class MessageDeleteSoundHolder(appContext: Context) {
         .build()
 
     @Volatile private var loaded = false
-    private val soundId = soundPool.load(appContext, R.raw.message_delete, 1)
+    // 资源被压缩时 load 抛 FileNotFound（真机闪退根因）：兜底静默无声，绝不崩聊天页。
+    private val soundId = runCatching { soundPool.load(appContext, R.raw.message_delete, 1) }.getOrDefault(0)
 
     init {
         soundPool.setOnLoadCompleteListener { _, sampleId, status ->
@@ -49,13 +50,13 @@ private class MessageDeleteSoundHolder(appContext: Context) {
     }
 
     fun play() {
-        if (!loaded) return
+        if (!loaded || soundId == 0) return
         // 静音 / 振动档不出声（仅触觉反馈），= 多数精致 App 的礼貌做法。
         if (audioManager?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        soundPool.play(soundId, VOLUME, VOLUME, 1, 0, 1f)
+        runCatching { soundPool.play(soundId, VOLUME, VOLUME, 1, 0, 1f) }
     }
 
-    fun release() = soundPool.release()
+    fun release() { runCatching { soundPool.release() } }
 
     private companion object {
         const val VOLUME = 0.42f // 克制音量

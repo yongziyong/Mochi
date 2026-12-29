@@ -71,7 +71,7 @@ fun AboutScreen(
                     value = BuildConfig.VERSION_NAME,
                 )
                 AppSettingsRow(
-                    title = "仓库地址",
+                    title = "作者仓库",
                     value = "github.com/yongziyong/Mochi",
                     showChevron = true,
                     onClick = {

@@ -30,10 +30,12 @@ data class SystemVoiceOption(
     val gender: VoiceGender = VoiceGender.UNKNOWN,
     /** 变调预设的音调倍率；null=原声。 */
     val pitch: Float? = null,
+    /** 列举时生成的去重编号名（如「女声 2 · 变调清亮」）；null 时退回旧推导名。 */
+    val displayLabel: String? = null,
 ) {
-    /** 男女标注显示名：女声/男声/系统音色 + 变调诚实标注。 */
+    /** 男女标注显示名：优先去重编号名，变调诚实标注。 */
     val displayName: String
-        get() = when {
+        get() = displayLabel ?: when {
             pitch != null && pitch < 1f -> "变调·低沉男声"
             pitch != null -> "变调·清亮女声"
             gender == VoiceGender.FEMALE -> "女声 · $name"
@@ -202,7 +204,12 @@ class SystemTtsEngine @Inject constructor(
         }
     }
 
-    /** Enumerate installed Chinese system voices, best quality first (1:1 iOS `availableChineseVoices`). */
+    /**
+     * Enumerate installed Chinese system voices, grouped 女声→男声→其他、组内原声在前质量降序。
+     * 去重：同 id（Voice.getName，合成时也按 name 匹配）只留质量最高一条；变调预设只从
+     * 质量最高的原声各派生一条低沉男声/清亮女声（旧版每条原声各派生两条 → 同名刷屏）。
+     * 每条带组内编号 displayLabel，同名也分得清。旧存的 preset:<pitch>:<name> 仍可合成。
+     */
     suspend fun availableChineseVoices(): List<SystemVoiceOption> {
         val tts = ensureEngine() ?: return emptyList()
         return withContext(Dispatchers.IO) {
@@ -211,6 +218,7 @@ class SystemTtsEngine @Inject constructor(
                     .filter { it.locale.language.startsWith("zh", ignoreCase = true) }
                     .filterNot { it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true }
                     .sortedByDescending { it.quality }
+                    .distinctBy { it.name }
                     .map { v ->
                         SystemVoiceOption(
                             id = v.name,
@@ -220,18 +228,46 @@ class SystemTtsEngine @Inject constructor(
                             gender = inferVoiceGender(v.name, v.features),
                         )
                     }
-                // 男女多选保底：每个真实音色展开低沉男声/清亮女声变调预设（诚实标注变调）
-                val presets = real.flatMap { v ->
-                    listOf(
-                        v.copy(id = "preset:0.8:${v.id}", gender = VoiceGender.MALE, pitch = 0.8f),
-                        v.copy(id = "preset:1.2:${v.id}", gender = VoiceGender.FEMALE, pitch = 1.2f),
-                    )
-                }
-                (real + presets).sortedWith(
-                    compareBy<SystemVoiceOption> { it.gender.ordinal }.thenByDescending { it.quality },
+                val best = real.firstOrNull()
+                val presets = if (best == null) emptyList() else listOf(
+                    best.copy(id = "preset:0.8:${best.id}", gender = VoiceGender.MALE, pitch = 0.8f),
+                    best.copy(id = "preset:1.2:${best.id}", gender = VoiceGender.FEMALE, pitch = 1.2f),
+                ).filter { preset -> real.none { it.id == preset.id } }
+                val genderOrder = mapOf(VoiceGender.FEMALE to 0, VoiceGender.MALE to 1, VoiceGender.UNKNOWN to 2)
+                val sorted = (real + presets).distinctBy { it.id }.sortedWith(
+                    compareBy<SystemVoiceOption> { genderOrder[it.gender] ?: 2 }
+                        .thenBy { if (it.pitch == null) 0 else 1 }
+                        .thenByDescending { it.quality },
                 )
+                // 组内编号：女声 1/2/…、男声 1/2/…、音色 1/2/…，变调标注来源短名
+                val counters = mutableMapOf<VoiceGender, Int>()
+                sorted.map { v ->
+                    val n = (counters[v.gender] ?: 0) + 1
+                    counters[v.gender] = n
+                    val group = when (v.gender) {
+                        VoiceGender.FEMALE -> "女声"
+                        VoiceGender.MALE -> "男声"
+                        VoiceGender.UNKNOWN -> "音色"
+                    }
+                    val short = shortVoiceName(v.name)
+                    val label = when {
+                        v.pitch != null && v.pitch < 1f -> "$group $n · 变调低沉（基于 $short）"
+                        v.pitch != null -> "$group $n · 变调清亮（基于 $short）"
+                        else -> "$group $n · $short"
+                    }
+                    v.copy(displayLabel = label)
+                }
             }.getOrDefault(emptyList())
         }
+    }
+
+    /** 去掉 zh-CN-x- / zh_CN_ 等共同前缀，留可辨认的尾巴；全长仍在 id 里。 */
+    private fun shortVoiceName(name: String): String {
+        val stripped = name
+            .removePrefix("zh-CN-x-").removePrefix("zh_CN_x_")
+            .removePrefix("zh-CN-").removePrefix("zh_CN_")
+            .removePrefix("cmn-CN-").removePrefix("cmn_CN_")
+        return stripped.ifBlank { name }
     }
 
     private fun cleanup(file: File) {

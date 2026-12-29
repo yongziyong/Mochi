@@ -10,7 +10,7 @@ import java.util.Locale
 
 /**
  * 崩溃/错误日志（v0.1.6）：未捕获异常落盘 filesDir/crash-log.txt，关于页可查看/复制/清空，
- * 发给儿子更快定位修复。写入前脱敏：Key/令牌/长串一律打码，绝不记 Key。
+ * 发给作者更快定位修复。写入前脱敏：Key/令牌/长串一律打码，绝不记 Key。
  */
 object CrashLog {
     private const val FILE_NAME = "crash-log.txt"

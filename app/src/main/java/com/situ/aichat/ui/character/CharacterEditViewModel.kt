@@ -361,9 +361,13 @@ class CharacterEditViewModel @Inject constructor(
         viewModelScope.launch { _systemVoices.value = previewer.systemVoices() }
     }
 
-    /** 试听该角色的声音：用全局 TTS 引擎配置 + 角色音色/情绪/语速/音调合成一句样本播放。 */
+    private var previewJob: kotlinx.coroutines.Job? = null
+
+    /** 试听该角色的声音：用全局 TTS 引擎配置 + 角色音色/情绪/语速/音调合成一句样本播放。
+     *  连点选多个音色时只认最后一次：取消上一次合成，旧试听不排队播、busy 不被旧任务提前清。 */
     fun preview() {
-        viewModelScope.launch {
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
             _previewBusy.value = true
             _previewError.value = null
             try {
@@ -391,7 +395,7 @@ class CharacterEditViewModel @Inject constructor(
                     previewer.preview(config.providerType, "", s.remoteVoiceID, remoteConfig)
                 }
             } finally {
-                _previewBusy.value = false
+                if (previewJob === coroutineContext[kotlinx.coroutines.Job]) _previewBusy.value = false
             }
         }
     }

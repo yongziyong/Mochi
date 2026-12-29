@@ -2,7 +2,11 @@ package com.situ.aichat.ui.liuli.character.edit
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -10,16 +14,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.situ.aichat.R
 import com.situ.aichat.tts.SystemVoiceOption
+import com.situ.aichat.tts.VoiceGender
 import com.situ.aichat.ui.character.CharacterEditState
 import com.situ.aichat.ui.character.CharacterEditText
 import com.situ.aichat.ui.character.CharacterVoiceText
 import com.situ.aichat.ui.character.EMOTION_OPTIONS
 import com.situ.aichat.ui.character.emotionLabel
 import com.situ.aichat.ui.character.snapTtsSpeed
+import com.situ.aichat.ui.designsystem.AppActionIcons
 import com.situ.aichat.ui.designsystem.AppTheme
 import com.situ.aichat.ui.designsystem.AppTypography
 import com.situ.aichat.ui.liuli.designsystem.LiuliButton
@@ -64,30 +71,81 @@ internal fun LiuliEditVoiceGroup(
             supportingIsError = false,
             divider = false,
         )
-        LiuliMenuRow(
+        // 系统音色：内联展开列表（不用弹窗菜单——弹窗不可滚动、音色多时溢出屏外点不到；
+        // 内联随页面滚动，展开时收键盘不遮挡）。男女分组 + 编号名由引擎层去重生成。
+        val focusManager = LocalFocusManager.current
+        val selectedVoiceName = systemVoices.firstOrNull { it.id == state.voiceIdentifier }?.displayName
+        LiuliNavRow(
             title = CharacterVoiceText.SYSTEM_VOICE_LABEL,
-            value = state.voiceIdentifier.ifEmpty { CharacterVoiceText.SYSTEM_VOICE_DEFAULT },
-            options = listOf(
-                LiuliMenuEntry(CharacterVoiceText.SYSTEM_VOICE_DEFAULT, selected = state.voiceIdentifier.isEmpty()) {
-                    onUpdate { it.copy(voiceIdentifier = "") }
-                },
-            ) + if (systemVoices.isEmpty()) listOf(
-                LiuliMenuEntry("本机没有中文系统音色，去系统设置下载语音包", enabled = false) {},
-            ) else systemVoices.map { v ->
-                LiuliMenuEntry("${v.displayName}  ·  ${systemVoiceQualityLabel(v.quality)}", selected = state.voiceIdentifier == v.id) {
-                    onUpdate { it.copy(voiceIdentifier = v.id) }
-                    onPreview() // 选中即试听该音色，保存随角色保存落库
-                }
+            value = when {
+                state.voiceIdentifier.isEmpty() -> CharacterVoiceText.SYSTEM_VOICE_DEFAULT
+                selectedVoiceName != null -> selectedVoiceName
+                else -> state.voiceIdentifier
             },
-            expanded = sysOpen,
-            onExpandedChange = { open ->
-                sysOpen = open
-                if (open) {
+            subtitle = "点选即试听，点右上「保存」后生效",
+            onClick = {
+                focusManager.clearFocus() // 收键盘，列表不被遮
+                sysOpen = !sysOpen
+                if (sysOpen) {
                     emoOpen = false
                     onLoadSystemVoices()
                 }
             },
         )
+        if (sysOpen) {
+            if (systemVoices.isEmpty()) {
+                LiuliRowBase(minHeight = 0.dp, verticalPadding = 12.dp) {
+                    Text("本机没有中文系统音色，去系统设置下载语音包", style = AppTypography.caption, color = colors.text.secondary)
+                }
+            } else {
+                LiuliRowBase(
+                    onClick = {
+                        onUpdate { it.copy(voiceIdentifier = "") }
+                        sysOpen = false
+                        onPreview() // 试听默认音色
+                    },
+                    minHeight = 0.dp, verticalPadding = 12.dp,
+                ) {
+                    Text(CharacterVoiceText.SYSTEM_VOICE_DEFAULT, style = AppTypography.body, color = colors.text.primary, modifier = Modifier.weight(1f))
+                    if (state.voiceIdentifier.isEmpty()) {
+                        Icon(AppActionIcons.Check, contentDescription = null, tint = colors.accent.text)
+                    }
+                }
+                val groups = listOf(
+                    VoiceGender.FEMALE to "女声",
+                    VoiceGender.MALE to "男声",
+                    VoiceGender.UNKNOWN to "其他音色",
+                )
+                groups.forEach { (gender, groupTitle) ->
+                    val inGroup = systemVoices.filter { it.gender == gender }
+                    if (inGroup.isNotEmpty()) {
+                        LiuliRowBase(minHeight = 0.dp, verticalPadding = 8.dp, divider = false) {
+                            Text(groupTitle, style = AppTypography.caption, color = colors.text.secondary)
+                        }
+                        inGroup.forEach { v ->
+                            LiuliRowBase(
+                                onClick = {
+                                    // 先写状态（保存落库读同一状态），再试听新选音色
+                                    onUpdate { it.copy(voiceIdentifier = v.id) }
+                                    sysOpen = false
+                                    onPreview()
+                                },
+                                minHeight = 0.dp, verticalPadding = 12.dp,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(v.displayName, style = AppTypography.body, color = colors.text.primary)
+                                    Text(systemVoiceQualityLabel(v.quality), style = AppTypography.caption, color = colors.text.secondary)
+                                }
+                                if (state.voiceIdentifier == v.id) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(AppActionIcons.Check, contentDescription = null, tint = colors.accent.text)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         LiuliMenuRow(
             title = CharacterVoiceText.EMOTION_LABEL,
             value = emotionLabel(state.ttsEmotionRaw),

@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -147,7 +150,7 @@ private suspend fun probeChannel(apkUrl: String): String = withContext(Dispatche
     best
 }
 
-/** 崩溃/错误日志：查看、复制（发儿子定位）、清空。日志已脱敏，不含 Key。 */
+/** 崩溃/错误日志：查看、复制（发作者定位）、清空。日志已脱敏，不含 Key。 */
 @Composable
 fun CrashLogSection() {
     val context = LocalContext.current
@@ -155,7 +158,7 @@ fun CrashLogSection() {
     var expanded by remember { mutableStateOf(false) }
     var logText by remember { mutableStateOf("") }
     var copied by remember { mutableStateOf(false) }
-    LiuliGroup(header = "崩溃/错误日志", footer = "闪退或报错后点开复制，发给儿子更快定位修复。日志已脱敏，不记 Key。") {
+    LiuliGroup(header = "崩溃/错误日志", footer = "闪退或报错后点开复制，发给作者更快定位修复。日志已脱敏，不记 Key。") {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LiuliButton(
@@ -185,10 +188,13 @@ fun CrashLogSection() {
                 }
             }
             if (expanded) {
+                // 固定高度内滚动，日志再长不拉长页面；复制仍是全文。
                 Text(
                     if (logText.isBlank()) "暂无崩溃/错误日志" else logText.takeLast(8000),
                     style = AppTypography.secondary,
                     color = colors.text.secondary,
+                    modifier = Modifier.fillMaxWidth().height(240.dp)
+                        .verticalScroll(rememberScrollState()),
                 )
             }
         }

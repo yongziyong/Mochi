@@ -25,7 +25,7 @@ val keystoreProperties = Properties().apply {
 // 版本一处改、守卫自动跟随检查那一份的 .so（见文件末尾的守卫与 §helpers）。
 // 版本号（2026-09-28 用户拍板·版本管理）：基础版本号人工定（里程碑时才改）；正式包再自动接上「提交总数」作编号，
 // 每个装到手机上的包都分得清、闪退对照表按编号存档。打包流程 = tools/release/build_release.sh。
-val appVersionBase = "0.1.6"
+val appVersionBase = "0.1.7"
 
 // 提交总数：main 上只增不减 → 天然递增的 versionCode。读不到 git（下载 zip、无 git 环境）时退回 1，照常可编译。
 // 懒求值：只有正式包任务真正需要时才跑 git，日常调试编译不碰。
@@ -77,7 +77,7 @@ android {
         minSdk = 29
         targetSdk = 36
         // 调试包固定 1 / 基础版本号；正式包的自动编号见文件末尾 androidComponents 块。
-        versionCode = 6
+        versionCode = 7
         versionName = appVersionBase
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -148,7 +148,7 @@ android {
     androidResources {
         // 端侧向量记忆模型(M05)。.onnx 已是紧凑的 int8，跳过 AAPT 二次压缩，
         // 让运行时能直接整块读入并交给 ONNX Runtime。
-        noCompress += "onnx"
+        noCompress += listOf("onnx", "wav", "mp3", "ogg") // wav: SoundPool 需未压缩 fd，压缩会 FileNotFound 闪退
         // i18n 标准结构（方案②，见 FABLE5_I18N_PLAN.md）：generateLocaleConfig 自动生成 <locale-config>
         // （取代手写 res/xml/locales_config.xml），供「系统 ▸ 应用语言」列出 English + 简体中文；默认目录语言
         // 在 res/resources.properties 的 unqualifiedResLocale 声明（=en）。中文放显式 res/values-zh-rCN/、英文为
