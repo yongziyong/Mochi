@@ -72,7 +72,7 @@ fun AboutScreen(
                 )
                 AppSettingsRow(
                     title = "作者仓库",
-                    value = "github.com/yongziyong/Mochi",
+                    subtitle = "github.com/yongziyong/Mochi",
                     showChevron = true,
                     onClick = {
                         runCatching {

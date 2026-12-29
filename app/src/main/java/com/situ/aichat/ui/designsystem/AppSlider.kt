@@ -12,8 +12,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -65,11 +71,20 @@ fun AppSlider(
     val thumbRing = if (isDark) Color.Black.copy(alpha = 0.45f) else AppElevation.shadowInk.copy(alpha = 0.10f)
     val active = (activeColor ?: colors.accent.primary).let { if (enabled) it else it.copy(alpha = 0.4f) }
     val inactive = colors.surface.sunken.let { if (enabled) it else it.copy(alpha = 0.4f) }
+    // 拖动本地值：外部值常是落库后回流的整数（如评论延迟每步写 DataStore 再回流），
+    // 直接绑外部值会让拇指被旧值拽回、拖动发涩。拖动中以本地值为准，松手后等回流对齐再交还。
+    var localValue by remember { mutableFloatStateOf(value) }
+    var dragging by remember { mutableStateOf(false) }
+    val externalValue by rememberUpdatedState(value)
+    LaunchedEffect(value) { if (!dragging) localValue = value }
+    LaunchedEffect(dragging) {
+        if (!dragging) { delay(600); localValue = externalValue }
+    }
     val span = valueRange.endInclusive - valueRange.start
-    val fraction = if (span > 0f) ((value - valueRange.start) / span).coerceIn(0f, 1f) else 0f
+    val fraction = if (span > 0f) ((localValue - valueRange.start) / span).coerceIn(0f, 1f) else 0f
 
     Slider(
-        value = value,
+        value = localValue,
         onValueChange = { next ->
             // 有吸附格→逐格「嗒」；滑到值域两头→「咚」一记撞墙。连续滑动中途不震（高频事件震动会糊成一片）。
             // onValueChangeFinished（松手）不震：那不是新信息。
@@ -80,13 +95,19 @@ fun AppSlider(
                 SliderHapticEffect.None -> Unit
             }
             lastSnapshot.value = snapshot
+            dragging = true
+            localValue = next
             onValueChange(next)
         },
         modifier = modifier,
         enabled = enabled,
         valueRange = valueRange,
         steps = steps,
-        onValueChangeFinished = onValueChangeFinished,
+        onValueChangeFinished = {
+            onValueChangeFinished?.invoke()
+            // 松手后短暂保持本地值，等落库回流对齐，避免拇指跳回旧值；超时交还外部值。
+            dragging = false
+        },
         thumb = {
             Box(
                 Modifier

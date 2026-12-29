@@ -58,7 +58,7 @@ internal val CHANNELS = listOf(
     "直连GitHub" to "",
     "镜像ghfast" to "https://ghfast.top/",
 )
-private const val RAW_BASE = "https://github.com/yongziyong/Mochi/releases/download/v0.1.7/"
+private const val RAW_BASE = "https://github.com/yongziyong/Mochi/releases/download/v0.1.8/"
 
 internal fun channelUrl(channel: String, path: String): String {
     val asset = path.substringAfterLast('/')
@@ -88,21 +88,23 @@ fun ComponentDownloadSection() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         LiuliGroup(header = "组件下载", footer = "离线模型单独下载，断点续传，下载完重启 App 生效。") {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("加速通道", style = AppTypography.body, color = colors.text.primary)
                 ChannelChips(channel) { channel = it }
                 COMPONENTS.forEach { spec ->
                     val done = downloaded(spec)
                     val running = ComponentJobs.jobs[spec.id]?.isActive == true
-                    Text(spec.title, style = AppTypography.body, color = colors.text.primary)
-                    Text(
-                        status[spec.id] ?: if (done) "已下载，重启 App 生效" else spec.desc,
-                        style = AppTypography.secondary, color = colors.text.secondary,
-                    )
-                    progress[spec.id]?.let { p ->
-                        if (running || (p in 0f..1f && !done)) {
-                            LinearProgressIndicator(progress = { p.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                        }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(spec.title, style = AppTypography.body, color = colors.text.primary, maxLines = 1)
+                        Text(
+                            status[spec.id] ?: if (done) "已下载，重启 App 生效" else spec.desc,
+                            style = AppTypography.secondary, color = colors.text.secondary, maxLines = 2,
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!done && !running) {
@@ -142,6 +144,12 @@ fun ComponentDownloadSection() {
                                 },
                                 style = LiuliButtonStyle.Text,
                             ) { Text("暂停") }
+                        }
+                    }
+                    }
+                    progress[spec.id]?.let { p ->
+                        if (running || (p in 0f..1f && !done)) {
+                            LinearProgressIndicator(progress = { p.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -234,17 +242,18 @@ private suspend fun downloadComponent(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChannelChips(selected: String, onSelect: (String) -> Unit) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        CHANNELS.forEach { (name, _) ->
-            LiuliButton(
-                onClick = { onSelect(name) },
-                style = if (selected == name) LiuliButtonStyle.Prominent else LiuliButtonStyle.Glass,
-                contentPadding = PaddingValues(horizontal = 14.dp),
-            ) { Text(name, maxLines = 1) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CHANNELS.chunked(2).forEach { rowChannels ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowChannels.forEach { (name, _) ->
+                    LiuliButton(
+                        onClick = { onSelect(name) },
+                        modifier = Modifier.weight(1f),
+                        style = if (selected == name) LiuliButtonStyle.Prominent else LiuliButtonStyle.Glass,
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                    ) { Text(name, maxLines = 1) }
+                }
+            }
         }
     }
 }

@@ -84,9 +84,11 @@ fun LiuliGroupHeader(text: String, modifier: Modifier = Modifier) {
         text,
         style = AppTypography.secondary.copy(
             fontSize = 13.sp,
+            lineHeight = 18.sp,
             fontWeight = FontWeight.W500,
             letterSpacing = 0.06.em,
         ),
+        maxLines = 1,
         color = AppTheme.colors.text.secondary,
         modifier = modifier
             .fillMaxWidth()

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -71,12 +72,12 @@ fun LiuliLargeTitle(title: String, modifier: Modifier = Modifier) {
                 start = LiuliPageGeometry.gutter,
                 end = LiuliPageGeometry.gutter + LiuliPageGeometry.titleEndReserve,
             )
-            .height(LiuliPageGeometry.titleHeight),
+            .heightIn(min = LiuliPageGeometry.titleHeight),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
             title,
-            style = AppTypography.titleLarge.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.W700),
+            style = AppTypography.titleLarge.copy(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.W700),
             color = AppTheme.colors.text.primary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

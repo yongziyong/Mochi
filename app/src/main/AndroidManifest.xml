@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- App 内更新：下载新版 APK 后调系统安装器覆盖安装（用户需在系统设置允许本应用安装）。 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 升格持续通知为 Android 16「灵动药丸」(Live Update·⑤)：语音通话 + 故事生成进度。普通权限自动授予；

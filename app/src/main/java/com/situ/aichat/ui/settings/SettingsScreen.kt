@@ -173,8 +173,6 @@ internal fun SettingsScreenContent(
                     .padding(horizontal = 20.dp, vertical = 4.dp),
             )
 
-            if (!searching) ComponentDownloadSection()
-
             if (searching) {
                 if (searchHits.isEmpty()) {
                     Column(
@@ -292,6 +290,8 @@ internal fun SettingsScreenContent(
                         }
                     }
                 }
+                // 组件下载移设置入口下面
+                ComponentDownloadSection()
             }
         }
     }

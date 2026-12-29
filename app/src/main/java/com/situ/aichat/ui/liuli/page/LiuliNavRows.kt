@@ -61,6 +61,8 @@ private fun RowScope.RowTitle(title: String, subtitle: String?, color: Color) {
             title,
             style = AppTypography.body.copy(fontSize = TITLE_SIZE, lineHeight = TITLE_LINE, fontWeight = FontWeight.W400),
             color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         if (subtitle != null) {
             Text(
@@ -68,6 +70,8 @@ private fun RowScope.RowTitle(title: String, subtitle: String?, color: Color) {
                 style = AppTypography.secondary.copy(fontSize = SUB_SIZE),
                 color = AppTheme.colors.text.secondary,
                 modifier = Modifier.padding(top = SUB_TOP),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

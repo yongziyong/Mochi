@@ -90,7 +90,7 @@ fun LiuliAboutScreen(
                             divider = false,
                         )
                         LiuliNavRow(title = stringResource(R.string.about_agreement), onClick = onOpenAgreement)
-                        LiuliNavRow(title = "作者仓库", value = "github.com/yongziyong/Mochi", onClick = {
+                        LiuliNavRow(title = "作者仓库", subtitle = "github.com/yongziyong/Mochi", onClick = {
                             runCatching {
                                 context.startActivity(
                                     Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/yongziyong/Mochi")),

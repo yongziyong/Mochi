@@ -160,7 +160,6 @@ internal fun LiuliSettingsContent(
                     ),
                 )
             }
-            if (!searching) item(key = "components") { ComponentDownloadSection() }
             item(key = "body") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = LiuliPageGeometry.gutter)) {
                     if (searching) {
@@ -272,6 +271,7 @@ internal fun LiuliSettingsContent(
                     }
                 }
             }
+            if (!searching) item(key = "components") { ComponentDownloadSection() }
         }
 
         if (showLangDialog) {
