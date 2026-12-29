@@ -157,6 +157,7 @@ internal fun LiuliSettingsContent(
                     ),
                 )
             }
+            item(key = "components") { ComponentDownloadSection() }
             item(key = "body") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = LiuliPageGeometry.gutter)) {
                     if (searching) {

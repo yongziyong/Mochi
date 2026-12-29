@@ -51,7 +51,7 @@ private val CHANNELS = listOf(
     "直连GitHub" to "",
     "镜像ghfast" to "https://ghfast.top/",
 )
-private const val RAW_BASE = "https://github.com/yongziyong/Mochi/releases/download/v0.1.0/"
+private const val RAW_BASE = "https://github.com/yongziyong/Mochi/releases/download/v0.1.5/"
 
 private fun channelUrl(channel: String, path: String): String {
     val asset = path.substringAfterLast('/')

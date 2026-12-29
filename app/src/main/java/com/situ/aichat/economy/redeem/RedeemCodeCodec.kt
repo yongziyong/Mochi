@@ -10,7 +10,7 @@ import javax.crypto.spec.SecretKeySpec
  *
  * ## 格式 `AIC-XXXXX-XXXXX-XXXXX`（15 字符 Crockford Base32 = 75 bit）
  * 位布局（高位在前）：`[ tier(2) | expiryDay(14) | serial(19) | hmac(40) ]`
- * - tier：金额档 0-3 → 50/200/500/1000 金币
+ * - tier：金额档 0-3 → 50/200/500/10000 金币
  * - expiryDay：自 2025-01-01 UTC 起的天数
  * - serial：序号 0..524287
  * - hmac：HMAC-SHA256(secret, tier‖expiryDay‖serial) 前 40 bit
@@ -25,7 +25,7 @@ object RedeemCodeCodec {
         FIFTY(0, 50),
         TWO_HUNDRED(1, 200),
         FIVE_HUNDRED(2, 500),
-        ONE_THOUSAND(3, 1000);
+        TEN_THOUSAND(3, 10000);
 
         companion object {
             fun fromRaw(raw: Int): AmountTier? = entries.firstOrNull { it.raw == raw }

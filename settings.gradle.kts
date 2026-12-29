@@ -1,9 +1,9 @@
 // 本地离线 Maven 缓存（仅沙盒构建机上级目录存在时启用，普通克隆走 google/mavenCentral）
-val localMaven = file("../local-maven")
+val localMaven = java.io.File(settingsDir, "../local-maven").canonicalFile
 
 pluginManagement {
     repositories {
-        if (localMaven.exists()) maven { url = uri(localMaven) }
+        java.io.File(settingsDir, "../local-maven").canonicalFile.let { if (it.exists()) maven { url = uri(it) } }
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
