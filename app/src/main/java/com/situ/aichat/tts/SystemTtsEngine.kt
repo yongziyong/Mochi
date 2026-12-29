@@ -19,15 +19,39 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** A selectable on-device system voice (Android [Voice]) for the system-TTS picker (1:1 iOS `availableChineseVoices`). */
+enum class VoiceGender { MALE, FEMALE, UNKNOWN }
+
 data class SystemVoiceOption(
-    /** Stable identifier = [Voice.getName] (what gets stored as the character/global `voiceIdentifier`). */
+    /** Stable identifier = [Voice.getName]，或变调预设 `preset:<pitch>:<Voice.getName>`（存入 voiceIdentifier，零迁移）。 */
     val id: String,
-    /** Human label = the voice name (engines rarely give a friendlier display name). */
     val name: String,
-    /** Android [Voice.getQuality] bucket (VERY_LOW 100 … VERY_HIGH 500); the UI maps it to a label. */
     val quality: Int,
     val localeTag: String,
-)
+    val gender: VoiceGender = VoiceGender.UNKNOWN,
+    /** 变调预设的音调倍率；null=原声。 */
+    val pitch: Float? = null,
+) {
+    /** 男女标注显示名：女声/男声/系统音色 + 变调诚实标注。 */
+    val displayName: String
+        get() = when {
+            pitch != null && pitch < 1f -> "变调·低沉男声"
+            pitch != null -> "变调·清亮女声"
+            gender == VoiceGender.FEMALE -> "女声 · $name"
+            gender == VoiceGender.MALE -> "男声 · $name"
+            else -> name
+        }
+}
+
+/** Android Voice 无性别字段：从 name/features 标记推断，推不出=UNKNOWN 不猜。 */
+internal fun inferVoiceGender(name: String, features: Set<String>?): VoiceGender {
+    val hay = (name + " " + (features?.joinToString(" ") ?: "")).lowercase()
+    val female = listOf("female", "woman", "girl", "xiaoxiao", "xiaoyi", "xiaomo", "xiaoxuan", "xiaohan", "xiaorui", "xiaoshuang", "xiaoyan", "xiaoyou", "xiaozhen", "tingting", "meijia", "sinji", "女")
+    val male = listOf("male", "man", "boy", "yunyang", "yunxi", "yunfeng", "yunhao", "yunze", "yunjian", "kangkang", "zhiwei", "男")
+    // female 先判：female 含 male 子串
+    if (female.any { it in hay }) return VoiceGender.FEMALE
+    if (male.any { it in hay }) return VoiceGender.MALE
+    return VoiceGender.UNKNOWN
+}
 
 /**
  * On-device system TTS byte synthesis (1:1 iOS `TTSService+SystemTTS.swift`). Wraps Android
@@ -113,7 +137,11 @@ class SystemTtsEngine @Inject constructor(
         allowDefaultVoice: Boolean,
     ): ByteArray? {
         // Voice selection mirrors iOS: explicit identifier → that voice; else default zh-CN; else nothing.
-        val trimmedId = voiceIdentifier.trim()
+        val rawId = voiceIdentifier.trim()
+        // 变调预设 preset:<pitch>:<voiceName>：引擎层解析，聊天/试听同路
+        val presetPitch = rawId.removePrefix("preset:").takeIf { rawId.startsWith("preset:") }
+            ?.substringBefore(':')?.toFloatOrNull()
+        val trimmedId = if (presetPitch != null) rawId.substringAfter("preset:").substringAfter(':') else rawId
         if (trimmedId.isNotEmpty()) {
             val match = runCatching { tts.voices }.getOrNull()?.firstOrNull { it.name == trimmedId }
             if (match != null) {
@@ -139,7 +167,7 @@ class SystemTtsEngine @Inject constructor(
         }
 
         tts.setSpeechRate(1.0f) // engine default rate (= iOS AVSpeechUtteranceDefaultSpeechRate)
-        tts.setPitch(1.0f)      // = iOS pitchMultiplier 1.0
+        tts.setPitch(presetPitch ?: 1.0f) // 变调预设音调，原声 1.0
 
         val id = UUID.randomUUID().toString()
         val outFile = File(appContext.cacheDir, "sys_tts_$id.wav")
@@ -179,7 +207,7 @@ class SystemTtsEngine @Inject constructor(
         val tts = ensureEngine() ?: return emptyList()
         return withContext(Dispatchers.IO) {
             runCatching {
-                tts.voices.orEmpty()
+                val real = tts.voices.orEmpty()
                     .filter { it.locale.language.startsWith("zh", ignoreCase = true) }
                     .filterNot { it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true }
                     .sortedByDescending { it.quality }
@@ -189,8 +217,19 @@ class SystemTtsEngine @Inject constructor(
                             name = v.name,
                             quality = v.quality,
                             localeTag = v.locale.toLanguageTag(),
+                            gender = inferVoiceGender(v.name, v.features),
                         )
                     }
+                // 男女多选保底：每个真实音色展开低沉男声/清亮女声变调预设（诚实标注变调）
+                val presets = real.flatMap { v ->
+                    listOf(
+                        v.copy(id = "preset:0.8:${v.id}", gender = VoiceGender.MALE, pitch = 0.8f),
+                        v.copy(id = "preset:1.2:${v.id}", gender = VoiceGender.FEMALE, pitch = 1.2f),
+                    )
+                }
+                (real + presets).sortedWith(
+                    compareBy<SystemVoiceOption> { it.gender.ordinal }.thenByDescending { it.quality },
+                )
             }.getOrDefault(emptyList())
         }
     }

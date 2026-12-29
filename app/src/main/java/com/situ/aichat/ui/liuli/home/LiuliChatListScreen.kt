@@ -28,6 +28,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -37,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.situ.aichat.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.situ.aichat.ui.chat.ChatListViewModel
 import com.situ.aichat.ui.liuli.home.sheets.LiuliNewConversationPickerSheet
 import com.situ.aichat.ui.liuli.home.sheets.LiuliQuickReplySheet
@@ -82,6 +85,7 @@ fun LiuliChatListScreen(
     var pendingDelete by remember { mutableStateOf<ChatListViewModel.Row?>(null) }
     var quickReplyTarget by remember { mutableStateOf<ChatListViewModel.Row?>(null) }
     var showPicker by remember { mutableStateOf(false) }
+    val pickerScope = rememberCoroutineScope()
 
     LiuliChatListContent(
         rows = rows,
@@ -131,12 +135,13 @@ fun LiuliChatListScreen(
             onPick = { character ->
                 viewModel.startConversationWith(character) { conversationUuid ->
                     showPicker = false
-                    onOpenChat(conversationUuid)
+                    pickerScope.launch { delay(350); onOpenChat(conversationUuid) }
                 }
             },
             onCreateNew = {
+                // v0.1.6：先关弹层、隔一帧再导航，避开弹层 window 未收完就切目的地闪退（建完角色后再点新建复现）
                 showPicker = false
-                onCreateCharacter()
+                pickerScope.launch { delay(350); onCreateCharacter() }
             },
             onDismiss = { showPicker = false },
         )

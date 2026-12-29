@@ -371,14 +371,14 @@ fun AIChatApp(
                 SkinnedChatListScreen(
                     // 批4 4-7：launchSingleTop 防快速双击同一会话压两个同会话页/双 VM。
                     onOpenChat = { conversationUuid -> navController.navigate("chat/$conversationUuid") { launchSingleTop = true } },
-                    onCreateCharacter = { navController.navigate("character/new") },
+                    onCreateCharacter = { navController.navigate("character/new") { launchSingleTop = true } },
                     bottomContentPadding = AppBottomNavHeight,
                 )
             }
             backCardComposable(TopDest.Contacts.route) {
                 SkinnedContactsScreen(
                     onOpenChat = { conversationUuid -> navController.navigate("chat/$conversationUuid") },
-                    onCreateCharacter = { navController.navigate("character/new") },
+                    onCreateCharacter = { navController.navigate("character/new") { launchSingleTop = true } },
                     onEditCharacter = { uuid -> navController.navigate("character/edit/$uuid") },
                     onOpenProfile = { uuid -> navController.navigate("characterProfile/$uuid") },
                     bottomContentPadding = AppBottomNavHeight,

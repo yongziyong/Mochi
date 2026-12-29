@@ -111,6 +111,10 @@ fun LiuliCalendarAwarenessScreen(
             if (enabled && !granted) launcher.launch(CALENDAR_PERMISSIONS)
         },
         onSetActionConfirmation = viewModel::setActionConfirmation,
+        webSearchEnabled = state.webSearchEnabled,
+        companionMode = state.companionMode,
+        onSetWebSearchEnabled = viewModel::setWebSearchEnabled,
+        onSetCompanionMode = viewModel::setCompanionMode,
         onRequestPermission = { launcher.launch(CALENDAR_PERMISSIONS) },
         onOpenSystemSettings = { BackgroundReliability.openAppDetailsSettings(context) },
         onBack = onBack,
@@ -126,6 +130,10 @@ internal fun LiuliCalendarAwarenessContent(
     granted: Boolean,
     onSetIntegrationEnabled: (Boolean) -> Unit,
     onSetActionConfirmation: (Boolean) -> Unit,
+    webSearchEnabled: Boolean = true,
+    companionMode: String = "off",
+    onSetWebSearchEnabled: (Boolean) -> Unit = {},
+    onSetCompanionMode: (String) -> Unit = {},
     onRequestPermission: () -> Unit,
     onOpenSystemSettings: () -> Unit,
     onBack: () -> Unit,
@@ -159,7 +167,6 @@ internal fun LiuliCalendarAwarenessContent(
             contentPadding = PaddingValues(top = LiuliPageGeometry.navRow, bottom = bottomInset),
         ) {
             item(key = "large-title") { LiuliLargeTitle(title) }
-            item(key = "components") { ComponentDownloadSection() }
             item(key = "groups") {
                 Column(
                     Modifier
@@ -183,6 +190,25 @@ internal fun LiuliCalendarAwarenessContent(
                                 null
                             },
                             onCheckedChange = onSetActionConfirmation,
+                        )
+                    }
+                    // v0.1.6 假开关修复：联网搜索/陪伴模式原只在旧皮肤，琉璃默认皮肤看不到，现补真开关（同 VM 落库）
+                    LiuliGroup(header = "聊天增强", footer = "联网搜索让角色聊天时查资料；陪伴模式二选一，关掉即恢复普通聊天。") {
+                        LiuliToggleRow(
+                            title = "聊天查资料（联网搜索）",
+                            checked = webSearchEnabled,
+                            onCheckedChange = onSetWebSearchEnabled,
+                            divider = false,
+                        )
+                        LiuliToggleRow(
+                            title = "陪伴模式·一起听歌",
+                            checked = companionMode == "music",
+                            onCheckedChange = { onSetCompanionMode(if (it) "music" else "off") },
+                        )
+                        LiuliToggleRow(
+                            title = "陪伴模式·一起看剧",
+                            checked = companionMode == "video",
+                            onCheckedChange = { onSetCompanionMode(if (it) "video" else "off") },
                         )
                     }
 

@@ -13,7 +13,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -55,6 +58,7 @@ fun LiuliAboutScreen(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val colors = AppTheme.colors
+    val context = LocalContext.current
     val title = stringResource(R.string.about_title)
     val bottomInset = LiuliPageGeometry.pageBottom + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LiuliPage(
@@ -86,7 +90,16 @@ fun LiuliAboutScreen(
                             divider = false,
                         )
                         LiuliNavRow(title = stringResource(R.string.about_agreement), onClick = onOpenAgreement)
+                        LiuliNavRow(title = "爸爸的仓库", value = "github.com/yongziyong/Mochi", onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/yongziyong/Mochi")),
+                                )
+                            }
+                        })
                     }
+                    UpdateCheckSection()
+                    CrashLogSection()
                     LiuliGroup(header = stringResource(R.string.about_section_ack)) {
                         LiuliRowBase(
                             divider = false,

@@ -15,7 +15,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,6 +28,8 @@ import com.situ.aichat.ui.components.SettingsSection
 import com.situ.aichat.ui.components.contentMaxWidth
 import com.situ.aichat.ui.designsystem.AppSettingsRow
 import com.situ.aichat.ui.designsystem.AppTopBar
+import com.situ.aichat.ui.liuli.settings.CrashLogSection
+import com.situ.aichat.ui.liuli.settings.UpdateCheckSection
 import com.situ.aichat.ui.onboarding.agreementContent
 
 /**
@@ -40,6 +45,7 @@ fun AboutScreen(
     onOpenAgreement: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
     Scaffold(
         topBar = {
             AppTopBar(
@@ -65,12 +71,28 @@ fun AboutScreen(
                     value = BuildConfig.VERSION_NAME,
                 )
                 AppSettingsRow(
+                    title = "仓库地址",
+                    value = "github.com/yongziyong/Mochi",
+                    showChevron = true,
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/yongziyong/Mochi")),
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AppSettingsRow(
                     title = stringResource(R.string.about_agreement),
                     showChevron = true,
                     onClick = onOpenAgreement,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+
+            UpdateCheckSection()
+            CrashLogSection()
 
             SettingsSection(title = stringResource(R.string.about_section_ack)) {
                 Text(

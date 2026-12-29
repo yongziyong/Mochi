@@ -73,9 +73,9 @@ internal fun VoiceSettingsSection(
         )
         systemVoices.forEach { v ->
             AppDropdownMenuItem(
-                text = "${v.name}  ·  ${systemVoiceQualityLabel(v.quality)}",
+                text = "${v.displayName}  ·  ${systemVoiceQualityLabel(v.quality)}",
                 selected = voiceIdentifier == v.id,
-                onClick = { onUpdate { it.copy(voiceIdentifier = v.id) }; sysVoiceOpen = false },
+                onClick = { onUpdate { it.copy(voiceIdentifier = v.id) }; sysVoiceOpen = false; onPreview() },
             )
         }
     }

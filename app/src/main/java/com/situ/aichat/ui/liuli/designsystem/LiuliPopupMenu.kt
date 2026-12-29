@@ -66,6 +66,7 @@ data class LiuliMenuEntry(
     val text: String,
     val danger: Boolean = false,
     val selected: Boolean = false,
+    val enabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -152,14 +153,14 @@ fun LiuliPopupMenu(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(MENU_ROW_HEIGHT)
-                    .clickable(role = Role.Button) { haptics.light(); entry.onClick(); onDismiss() }
+                    .clickable(role = Role.Button, enabled = entry.enabled) { haptics.light(); entry.onClick(); onDismiss() }
                     .padding(horizontal = MENU_ROW_PAD_H),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     entry.text,
                     style = AppTypography.label,
-                    color = if (entry.danger) colors.status.onError else onGlass.primary,
+                    color = if (!entry.enabled) onGlass.secondary else if (entry.danger) colors.status.onError else onGlass.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),

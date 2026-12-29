@@ -119,7 +119,7 @@ fun LiuliCatalogField(
                 onClick = { onValueChange(id) },
             )
         }
-        items.isNotEmpty() && emptyHint != null -> listOf(LiuliMenuEntry(text = emptyHint, onClick = {}))
+        items.isNotEmpty() && emptyHint != null -> listOf(LiuliMenuEntry(text = emptyHint, enabled = false, onClick = {}))
         else -> emptyList()
     }
     // 得焦即自动拉一次（只在从没拉过时·按焦点事件触发一次，不会因为拉到 0 条而循环）。

@@ -78,7 +78,7 @@ class TtsConfigViewModel @Inject constructor(
 
     /** Enumerate installed system voices for the picker (system provider only). */
     fun loadSystemVoices() {
-        if (_systemVoices.value.isNotEmpty() || _systemVoicesLoading.value) return
+        if (_systemVoicesLoading.value) return // 每次展开重拉，装新语音包即时可见
         viewModelScope.launch {
             _systemVoicesLoading.value = true
             _systemVoices.value = previewer.systemVoices()

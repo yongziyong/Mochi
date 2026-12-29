@@ -244,7 +244,7 @@ private fun LiuliDatePickerDialog(
                 title = null,
                 headline = null,
                 showModeToggle = false,
-                colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
+                colors = DatePickerDefaults.colors(containerColor = AppTheme.colors.surface.raised), // v0.1.6 不透明：年份覆盖层底色取 containerColor，透明会与日期网格重叠
             )
         },
     )

@@ -240,7 +240,7 @@ fun LiuliTtsConfigScreen(
                                 label = LiuliTtsText.SYSTEM_VOICE_LABEL,
                                 placeholder = LiuliTtsText.SYSTEM_VOICE_PLACEHOLDER,
                                 items = systemVoices.map { v ->
-                                    v.id to "${v.name} · ${systemVoiceQualityLabel(v.quality)}"
+                                    v.id to "${v.displayName} · ${systemVoiceQualityLabel(v.quality)}"
                                 },
                                 loading = systemVoicesLoading,
                                 error = null,

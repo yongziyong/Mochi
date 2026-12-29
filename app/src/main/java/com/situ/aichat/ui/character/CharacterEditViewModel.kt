@@ -357,7 +357,7 @@ class CharacterEditViewModel @Inject constructor(
 
     /** Enumerate installed system voices for the per-character picker. */
     fun loadSystemVoices() {
-        if (_systemVoices.value.isNotEmpty()) return
+        // 每次展开都重拉：装了新语音包不用重进页面
         viewModelScope.launch { _systemVoices.value = previewer.systemVoices() }
     }
 
@@ -369,7 +369,7 @@ class CharacterEditViewModel @Inject constructor(
             try {
                 val s = _state.value
                 val config = ttsConfigRepo.getConfiguration()
-                _previewError.value = if (config.providerType == TtsProviderType.SYSTEM) {
+                _previewError.value = if (config.providerType == TtsProviderType.SYSTEM || s.voiceIdentifier.isNotEmpty()) {
                     previewer.preview(TtsProviderType.SYSTEM, s.voiceIdentifier, "", null)
                 } else {
                     val overrides = if (config.providerType == TtsProviderType.MINIMAX) {

@@ -4,11 +4,14 @@ import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -157,7 +160,7 @@ internal fun LiuliSettingsContent(
                     ),
                 )
             }
-            item(key = "components") { ComponentDownloadSection() }
+            if (!searching) item(key = "components") { ComponentDownloadSection() }
             item(key = "body") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = LiuliPageGeometry.gutter)) {
                     if (searching) {
@@ -197,6 +200,7 @@ internal fun LiuliSettingsContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                                 .padding(bottom = LiuliPageGeometry.groupGap),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -215,7 +219,7 @@ internal fun LiuliSettingsContent(
                                     tileTone = entry.tileTone,
                                     valueWarning = valWarn,
                                     onClick = { openOrDialog(entry) },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
                             }
                         }
@@ -244,23 +248,23 @@ internal fun LiuliSettingsContent(
                             }
                         }
 
-                        // 底部两张独立卡：高级 & 关于
-                        SettingsHubEntry.footerEntries.forEach { entry ->
-                            val (valText, valWarn) = resolvedTrailingValue(
-                                entry = entry,
-                                snapshot = snapshot,
-                                isBatteryExempt = isBatteryExempt,
-                                currentLangTag = currentLangTag,
-                                versionName = versionName,
-                            )
-                            LiuliGroup {
+                        // 底部高级 & 关于并入同一组，节奏不碎
+                        LiuliGroup {
+                            SettingsHubEntry.footerEntries.forEachIndexed { idx, entry ->
+                                val (valText, valWarn) = resolvedTrailingValue(
+                                    entry = entry,
+                                    snapshot = snapshot,
+                                    isBatteryExempt = isBatteryExempt,
+                                    currentLangTag = currentLangTag,
+                                    versionName = versionName,
+                                )
                                 LiuliHubRow(
                                     entry = entry,
                                     title = titles[entry].orEmpty(),
                                     subtitle = subtitles[entry],
                                     value = valText,
                                     valueWarning = valWarn,
-                                    divider = false,
+                                    divider = idx > 0,
                                     onClick = { openOrDialog(entry) },
                                 )
                             }

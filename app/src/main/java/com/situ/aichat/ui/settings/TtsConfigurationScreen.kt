@@ -190,7 +190,7 @@ fun TtsConfigurationScreen(
                         label = "系统音色（默认）",
                         value = systemVoice,
                         onValueChange = { systemVoice = it },
-                        items = systemVoices.map { TtsCatalogItem(it.id, it.name, systemVoiceQualityLabel(it.quality)) },
+                        items = systemVoices.map { TtsCatalogItem(it.id, it.displayName, systemVoiceQualityLabel(it.quality)) },
                         loading = systemVoicesLoading,
                         error = null,
                         onFetch = { viewModel.loadSystemVoices() },

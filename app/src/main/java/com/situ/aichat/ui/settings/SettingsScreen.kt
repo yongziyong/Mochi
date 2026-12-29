@@ -44,6 +44,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.situ.aichat.ui.liuli.settings.ComponentDownloadSection
 import com.situ.aichat.BuildConfig
 import com.situ.aichat.R
 import com.situ.aichat.prompt.memory.TextEmbedder
@@ -171,6 +172,8 @@ internal fun SettingsScreenContent(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp),
             )
+
+            if (!searching) ComponentDownloadSection()
 
             if (searching) {
                 if (searchHits.isEmpty()) {

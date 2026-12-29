@@ -71,9 +71,12 @@ internal fun LiuliEditVoiceGroup(
                 LiuliMenuEntry(CharacterVoiceText.SYSTEM_VOICE_DEFAULT, selected = state.voiceIdentifier.isEmpty()) {
                     onUpdate { it.copy(voiceIdentifier = "") }
                 },
-            ) + systemVoices.map { v ->
-                LiuliMenuEntry("${v.name}  ·  ${systemVoiceQualityLabel(v.quality)}", selected = state.voiceIdentifier == v.id) {
+            ) + if (systemVoices.isEmpty()) listOf(
+                LiuliMenuEntry("本机没有中文系统音色，去系统设置下载语音包", enabled = false) {},
+            ) else systemVoices.map { v ->
+                LiuliMenuEntry("${v.displayName}  ·  ${systemVoiceQualityLabel(v.quality)}", selected = state.voiceIdentifier == v.id) {
                     onUpdate { it.copy(voiceIdentifier = v.id) }
+                    onPreview() // 选中即试听该音色，保存随角色保存落库
                 }
             },
             expanded = sysOpen,
