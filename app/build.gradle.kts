@@ -25,7 +25,7 @@ val keystoreProperties = Properties().apply {
 // 版本一处改、守卫自动跟随检查那一份的 .so（见文件末尾的守卫与 §helpers）。
 // 版本号（2026-09-28 用户拍板·版本管理）：基础版本号人工定（里程碑时才改）；正式包再自动接上「提交总数」作编号，
 // 每个装到手机上的包都分得清、闪退对照表按编号存档。打包流程 = tools/release/build_release.sh。
-val appVersionBase = "0.1.0"
+val appVersionBase = "0.1.4"
 
 // 提交总数：main 上只增不减 → 天然递增的 versionCode。读不到 git（下载 zip、无 git 环境）时退回 1，照常可编译。
 // 懒求值：只有正式包任务真正需要时才跑 git，日常调试编译不碰。
@@ -77,7 +77,7 @@ android {
         minSdk = 29
         targetSdk = 36
         // 调试包固定 1 / 基础版本号；正式包的自动编号见文件末尾 androidComponents 块。
-        versionCode = 1
+        versionCode = 4
         versionName = appVersionBase
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -449,15 +449,19 @@ tasks.withType<JavaCompile>().configureEach {
     options.isFork = false
 }
 
-// 沙盒 Worker Daemon 连不上：javac 任务动作替换为手动编译脚本（产物类已由 manual_javac.py 生成）
-afterEvaluate {
-tasks.named<JavaCompile>("compileDebugJavaWithJavac") {
-    actions.clear()
-    doLast {
-        val pb = ProcessBuilder("python3", "/home/hatch/workspace/build-ai-pocket/manual_javac.py")
-        pb.inheritIO()
-        val rc = pb.start().waitFor()
-        if (rc != 0) throw GradleException("manual javac failed: $rc")
+// 沙盒 Worker Daemon 连不上时的本地适配：仅当仓库上级目录存在 manual_javac2.py 时才替换
+// javac 任务动作（带真实注解处理器生成 Hilt 组件）；普通环境克隆构建不受影响、走正规 javac。
+val manualJavac = rootProject.projectDir.parentFile.resolve("manual_javac2.py")
+if (manualJavac.exists()) {
+    afterEvaluate {
+        tasks.named<JavaCompile>("compileDebugJavaWithJavac") {
+            actions.clear()
+            doLast {
+                val pb = ProcessBuilder("python3", manualJavac.absolutePath, rootProject.projectDir.absolutePath)
+                pb.inheritIO()
+                val rc = pb.start().waitFor()
+                if (rc != 0) throw GradleException("manual javac failed: $rc")
+            }
+        }
     }
-}
 }
