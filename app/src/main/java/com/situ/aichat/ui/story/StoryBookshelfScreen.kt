@@ -79,6 +79,7 @@ fun StoryBookshelfScreen(
 ) {
     val stories by viewModel.stories.collectAsStateWithLifecycle()
     val activeGenerations by viewModel.activeGenerations.collectAsStateWithLifecycle()
+    val lastErrors by viewModel.lastErrors.collectAsStateWithLifecycle()
     val lastReadNumbers by viewModel.lastReadChapterNumbers.collectAsStateWithLifecycle()
     var menuStoryId by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<StoryEntity?>(null) }
@@ -142,6 +143,7 @@ fun StoryBookshelfScreen(
                                 onLongPress = { haptics.light(); menuStoryId = story.id },
                                 onContinueReading = { viewModel.continueReading(story) },
                                 onRetry = { viewModel.retryGeneration(story) },
+                                failureReason = lastErrors[story.id],
                             )
                             // 菜单锚：贴卡片右缘、标题排下方展开（ST10-1 锚定修复同款——包 Box 定位，
                             // 否则 DropdownMenu 锚整个卡片 Box、弹到左缘）。

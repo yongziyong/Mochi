@@ -93,7 +93,7 @@ fun AIPocketChatTheme(
         AppSkin.CLAY -> if (darkTheme) DarkAppColors else LightAppColors
     }
     // 会变色液态玻璃（爸爸 2026-12-29）：琉璃脸下强调渐变在钴蓝→紫→青→玫红间缓慢呼吸变色，
-    // 8 秒一档克制渐变，只动装饰渐变 stop，文字/表面色不动保对比度。
+    // 8 秒一档、700ms 短过渡后静止：连续 8 秒渐变会让 LocalAppColors 每帧变化、全树持续重组卡顿。
     val appColors = if (skin == AppSkin.LIULI) {
         val stops = remember {
             listOf(
@@ -110,8 +110,8 @@ fun AIPocketChatTheme(
                 idx = (idx + 1) % stops.size
             }
         }
-        val start by animateColorAsState(stops[idx].first, tween(8000), label = "glassStart")
-        val end by animateColorAsState(stops[idx].second, tween(8000), label = "glassEnd")
+        val start by animateColorAsState(stops[idx].first, tween(700), label = "glassStart")
+        val end by animateColorAsState(stops[idx].second, tween(700), label = "glassEnd")
         val mix = if (darkTheme) 0.55f else 0.35f
         baseAppColors.copy(
             accent = baseAppColors.accent.copy(

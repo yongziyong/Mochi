@@ -53,6 +53,9 @@ class StoryBookshelfViewModel @Inject constructor(
     val activeGenerations: StateFlow<Map<String, StoryGenerationTaskManager.GenerationProgress>> =
         taskManager.activeGenerations
 
+    /** 最近失败原因（storyId → 文案），书架失败卡直接显示，不再只报「生成失败」。 */
+    val lastErrors: StateFlow<Map<String, String>> = taskManager.lastErrors
+
     /** 触发重读阅读进度（回前台 / 从阅读器返回时调用，因 SharedPreferences 非响应式）。 */
     private val refreshTick = MutableStateFlow(0)
 

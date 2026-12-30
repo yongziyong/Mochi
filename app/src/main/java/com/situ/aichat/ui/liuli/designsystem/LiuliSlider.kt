@@ -2,6 +2,7 @@ package com.situ.aichat.ui.liuli.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
@@ -13,12 +14,17 @@ import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -36,6 +42,9 @@ import com.situ.aichat.ui.components.LocalAppHaptics
 import com.situ.aichat.ui.liuli.page.liuliTouchHeight
 import com.situ.aichat.ui.theme.LocalIsDarkTheme
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** 滑杆几何（§3.2）：轨 4 高 · 拇指 20 白 · 触达 48 外溢不占版。 */
 private val TRACK_HEIGHT = 4.dp
@@ -72,9 +81,19 @@ fun LiuliSlider(
     val haptics = LocalAppHaptics.current
     val density = LocalDensity.current
     val currentValue by rememberUpdatedState(value)
+    val emitChange by rememberUpdatedState(onValueChange)
     var widthPx by remember { mutableIntStateOf(0) }
     val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
-    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    // 拖动本地累积（v0.1.9）：旧逻辑每步 delta 加到外部值再吸附，小位移被吸附吞掉不累积、
+    // 外部值又是落库回流，拇指不动/延迟。现以未吸附 rawValue 累积、拇指跟本地值；
+    // 对外 emit 节流 100ms 减少落库写与全页重组，松手必 flush 最终值。
+    var rawValue by remember { mutableFloatStateOf(value) }
+    var dragging by remember { mutableStateOf(false) }
+    var lastEmitted by remember { mutableFloatStateOf(value) }
+    val scope = rememberCoroutineScope()
+    var emitJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(value) { if (!dragging) { rawValue = value; lastEmitted = value } }
+    val fraction = ((rawValue - valueRange.start) / span).coerceIn(0f, 1f)
     val thumbPx = with(density) { THUMB.toPx() }
     val travelPx = (widthPx - thumbPx).coerceAtLeast(1f)
     val trackOff = LiuliMaterials.offTrack(dark)
@@ -89,11 +108,29 @@ fun LiuliSlider(
         return valueRange.start + index.toFloat() / slots * span
     }
 
+    fun emitThrottled(next: Float) {
+        if (next == lastEmitted) return
+        if (emitJob?.isActive == true) return
+        lastEmitted = next
+        emitChange(next)
+        emitJob = scope.launch {
+            delay(100)
+            val pending = snap(rawValue)
+            if (pending != lastEmitted) { lastEmitted = pending; emitChange(pending) }
+        }
+    }
+    fun flushEmit() {
+        emitJob?.cancel(); emitJob = null
+        val pending = snap(rawValue)
+        if (pending != lastEmitted) { lastEmitted = pending; emitChange(pending) }
+    }
     val dragState = rememberDraggableState { deltaPx ->
-        val next = snap(currentValue + deltaPx / travelPx * span)
-        if (next != currentValue) {
+        dragging = true
+        rawValue = (rawValue + deltaPx / travelPx * span).coerceIn(valueRange.start, valueRange.endInclusive)
+        val next = snap(rawValue)
+        if (next != lastEmitted) {
             if (steps > 0) haptics.selection()
-            onValueChange(next)
+            emitThrottled(next)
         }
     }
 
@@ -103,21 +140,32 @@ fun LiuliSlider(
             .height(THUMB)
             .liuliTouchHeight()
             .onSizeChanged { widthPx = it.width }
-            .progressSemantics(value, valueRange, steps)
+            .progressSemantics(snap(rawValue), valueRange, steps)
             .semantics {
                 setProgress { target ->
                     val next = snap(target)
-                    if (next != currentValue) onValueChange(next)
+                    rawValue = next; lastEmitted = next
+                    if (next != currentValue) emitChange(next)
                     // 读屏设值 = 「拖一下再松手」，故也要落一次收口回调（同 M3 `Slider` 的 SetProgress 语义）。
                     onValueChangeFinished?.invoke()
                     true
+                }
+            }
+            .pointerInput(enabled, widthPx) {
+                if (!enabled) return@pointerInput
+                detectTapGestures { offset ->
+                    val f = ((offset.x - thumbPx / 2f) / travelPx).coerceIn(0f, 1f)
+                    rawValue = snap(valueRange.start + f * span)
+                    flushEmit()
+                    onValueChangeFinished?.invoke()
                 }
             }
             .draggable(
                 state = dragState,
                 orientation = Orientation.Horizontal,
                 enabled = enabled,
-                onDragStopped = { onValueChangeFinished?.invoke() },
+                onDragStarted = { dragging = true; rawValue = currentValue },
+                onDragStopped = { flushEmit(); dragging = false; rawValue = snap(rawValue); onValueChangeFinished?.invoke() },
             )
             .alpha(if (enabled) 1f else DISABLED_ALPHA),
         contentAlignment = Alignment.CenterStart,

@@ -60,6 +60,7 @@ fun StoryCard(
     modifier: Modifier = Modifier,
     /** 卡面材质（琉璃 2.0 卷六·三「材质外给」：默认 = 暖陶承托，琉璃传半透明卡）。 */
     surface: Modifier = Modifier.appCardSurface(),
+    failureReason: String? = null,
 ) {
     Column(
         modifier = modifier
@@ -125,6 +126,7 @@ fun StoryCard(
 
         QuickAction(
             story = story,
+            failureReason = failureReason,
             lastReadChapterNumber = lastReadChapterNumber,
             onContinueReading = onContinueReading,
             onRetry = onRetry,
@@ -166,6 +168,7 @@ private fun detailLine(story: StoryEntity): String {
 @Composable
 private fun QuickAction(
     story: StoryEntity,
+    failureReason: String?,
     lastReadChapterNumber: Int?,
     onContinueReading: () -> Unit,
     onRetry: () -> Unit,
@@ -216,6 +219,15 @@ private fun QuickAction(
         }
         // 失败卡结局意图提示行（ST11 §4.4）：失败后意图不再被清（拍板①），告诉用户「重试仍会写结局」，
         // 免得以为系统忘了。只在「失败态 + 确有残留结局意图」时出现。
+        if (story.status == StoryStatus.GENERATION_FAILED && !failureReason.isNullOrBlank()) {
+            Text(
+                text = failureReason,
+                style = AppTheme.typography.caption.copy(fontSize = 11.5.sp),
+                color = c.text.tertiary,
+                maxLines = 2,
+                modifier = Modifier.padding(horizontal = 2.dp),
+            )
+        }
         if (story.status == StoryStatus.GENERATION_FAILED && story.requestedEndingType != null) {
             Spacer(Modifier.height(7.dp))
             val hint = stringResource(R.string.story_retry_ending_hint)

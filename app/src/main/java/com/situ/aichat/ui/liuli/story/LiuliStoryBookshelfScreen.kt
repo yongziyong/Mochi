@@ -72,6 +72,7 @@ internal data class LiuliShelfData(
     val stories: List<StoryEntity>,
     val generations: Map<String, StoryGenerationTaskManager.GenerationProgress>,
     val lastReadNumbers: Map<String, Int>,
+    val lastErrors: Map<String, String> = emptyMap(),
 )
 
 /** 书架的全部回调（与暖陶同一批 VM 方法、同一批实参）。 */
@@ -108,11 +109,12 @@ internal fun LiuliStoryBookshelfScreen(
     val stories by viewModel.stories.collectAsStateWithLifecycle()
     val activeGenerations by viewModel.activeGenerations.collectAsStateWithLifecycle()
     val lastReadNumbers by viewModel.lastReadChapterNumbers.collectAsStateWithLifecycle()
+    val lastErrors by viewModel.lastErrors.collectAsStateWithLifecycle()
 
     StoryBookshelfEffects(viewModel, onOpenChapter, onOpenStory)
 
     LiuliStoryBookshelfPage(
-        LiuliShelfData(stories, activeGenerations, lastReadNumbers),
+        LiuliShelfData(stories, activeGenerations, lastReadNumbers, lastErrors),
         LiuliShelfCallbacks(
             onBack, onCreateStory, onOpenStory,
             viewModel::continueReading, viewModel::retryGeneration, viewModel::togglePause, viewModel::archiveStory,
@@ -176,6 +178,7 @@ internal fun LiuliStoryBookshelfPage(data: LiuliShelfData, callbacks: LiuliShelf
                             onContinueReading = { callbacks.onContinueReading(story) },
                             onRetry = { callbacks.onRetry(story) },
                             surface = Modifier.liuliStoryCard(dark),
+                            failureReason = data.lastErrors[story.id],
                         )
                         // 菜单锚：同暖陶那一只锚盒（贴卡片右缘、标题排下方展开）。
                         Box(Modifier.align(Alignment.TopEnd).padding(top = CARD_MENU_TOP, end = CARD_MENU_END)) {
