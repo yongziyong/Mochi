@@ -30,6 +30,8 @@ data class SystemVoiceOption(
     val gender: VoiceGender = VoiceGender.UNKNOWN,
     /** 变调预设的音调倍率；null=原声。 */
     val pitch: Float? = null,
+    /** 变调预设语速倍率；null=原速。 */
+    val rate: Float? = null,
     /** 列举时生成的去重编号名（如「女声 2 · 变调清亮」）；null 时退回旧推导名。 */
     val displayLabel: String? = null,
 ) {
@@ -141,9 +143,14 @@ class SystemTtsEngine @Inject constructor(
         // Voice selection mirrors iOS: explicit identifier → that voice; else default zh-CN; else nothing.
         val rawId = voiceIdentifier.trim()
         // 变调预设 preset:<pitch>:<voiceName>：引擎层解析，聊天/试听同路
-        val presetPitch = rawId.removePrefix("preset:").takeIf { rawId.startsWith("preset:") }
-            ?.substringBefore(':')?.toFloatOrNull()
-        val trimmedId = if (presetPitch != null) rawId.substringAfter("preset:").substringAfter(':') else rawId
+        val presetParts = rawId.removePrefix("preset:").takeIf { rawId.startsWith("preset:") }?.split(':')
+        val presetPitch = presetParts?.firstOrNull()?.toFloatOrNull()
+        val presetRate = presetParts?.getOrNull(1)?.toFloatOrNull()?.takeIf { presetParts.size > 2 }
+        val trimmedId = when {
+            presetPitch == null -> rawId
+            presetRate != null -> rawId.removePrefix("preset:").substringAfter(':').substringAfter(':')
+            else -> rawId.removePrefix("preset:").substringAfter(':')
+        }
         if (trimmedId.isNotEmpty()) {
             val match = runCatching { tts.voices }.getOrNull()?.firstOrNull { it.name == trimmedId }
             if (match != null) {
@@ -168,7 +175,7 @@ class SystemTtsEngine @Inject constructor(
             return null
         }
 
-        tts.setSpeechRate(1.0f) // engine default rate (= iOS AVSpeechUtteranceDefaultSpeechRate)
+        tts.setSpeechRate(presetRate ?: 1.0f) // 变调预设语速，原声引擎默认
         tts.setPitch(presetPitch ?: 1.0f) // 变调预设音调，原声 1.0
 
         val id = UUID.randomUUID().toString()
@@ -215,7 +222,7 @@ class SystemTtsEngine @Inject constructor(
         return withContext(Dispatchers.IO) {
             runCatching {
                 val real = tts.voices.orEmpty()
-                    .filter { it.locale.language.startsWith("zh", ignoreCase = true) }
+                    .filter { it.locale.language.lowercase() in setOf("zh", "cmn", "yue") }
                     .filterNot { it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true }
                     .sortedByDescending { it.quality }
                     .distinctBy { it.name }
@@ -228,10 +235,21 @@ class SystemTtsEngine @Inject constructor(
                             gender = inferVoiceGender(v.name, v.features),
                         )
                     }
-                val best = real.firstOrNull()
-                val presets = if (best == null) emptyList() else listOf(
-                    best.copy(id = "preset:0.8:${best.id}", gender = VoiceGender.MALE, pitch = 0.8f),
-                    best.copy(id = "preset:1.2:${best.id}", gender = VoiceGender.FEMALE, pitch = 1.2f),
+                // 系统中文原声常只有 1-2 条：从最佳女/男原声派生多档变调+变速预设补齐男女多音色，
+                // 诚实标注变调，试听/聊天同路真合成。无性别原声时两组都从最佳原声派生。
+                val femaleBase = real.firstOrNull { it.gender == VoiceGender.FEMALE } ?: real.firstOrNull()
+                val maleBase = real.firstOrNull { it.gender == VoiceGender.MALE } ?: real.firstOrNull()
+                fun preset(base: SystemVoiceOption?, gender: VoiceGender, pitch: Float, rate: Float) =
+                    base?.copy(id = "preset:$pitch:$rate:${base.id}", gender = gender, pitch = pitch, rate = rate)
+                val presets = listOfNotNull(
+                    preset(femaleBase, VoiceGender.FEMALE, 1.2f, 1.0f),
+                    preset(femaleBase, VoiceGender.FEMALE, 1.35f, 1.05f),
+                    preset(femaleBase, VoiceGender.FEMALE, 1.1f, 0.92f),
+                    preset(femaleBase, VoiceGender.FEMALE, 1.5f, 1.1f),
+                    preset(maleBase, VoiceGender.MALE, 0.8f, 1.0f),
+                    preset(maleBase, VoiceGender.MALE, 0.7f, 0.95f),
+                    preset(maleBase, VoiceGender.MALE, 0.9f, 1.02f),
+                    preset(maleBase, VoiceGender.MALE, 0.62f, 0.9f),
                 ).filter { preset -> real.none { it.id == preset.id } }
                 val genderOrder = mapOf(VoiceGender.FEMALE to 0, VoiceGender.MALE to 1, VoiceGender.UNKNOWN to 2)
                 val sorted = (real + presets).distinctBy { it.id }.sortedWith(
@@ -250,11 +268,12 @@ class SystemTtsEngine @Inject constructor(
                         VoiceGender.UNKNOWN -> "音色"
                     }
                     val short = shortVoiceName(v.name)
-                    val label = when {
-                        v.pitch != null && v.pitch < 1f -> "$group $n · 变调低沉（基于 $short）"
-                        v.pitch != null -> "$group $n · 变调清亮（基于 $short）"
-                        else -> "$group $n · $short"
+                    val style = when (v.pitch) {
+                        1.5f -> "变调少女"; 1.35f -> "变调甜美"; 1.2f -> "变调清亮"; 1.1f -> "变调温柔"
+                        0.9f -> "变调青年"; 0.8f -> "变调低沉"; 0.7f -> "变调磁性"; 0.62f -> "变调大叔"
+                        else -> null
                     }
+                    val label = if (style != null) "$group $n · $style（基于 $short）" else "$group $n · $short"
                     v.copy(displayLabel = label)
                 }
             }.getOrDefault(emptyList())

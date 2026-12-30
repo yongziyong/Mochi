@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -191,16 +194,54 @@ class StoryGenerationTaskManager @Inject constructor(
             // 全局超时（= iOS timeoutWatchdog）：超时抛 TimeoutCancellationException、用户取消抛 CancellationException，二者可区分。
             // 卷一 V9 按创作配置分档：思考模型 600s / 其余 300s（思考+长章+编务兜底全链余量）。
             val thinking = service.creationConfig()?.isThinkingModel == true
-            val chapter = withTimeout(StoryGenerationProgressLogic.generationTimeoutMs(thinking)) {
-                val now = System.currentTimeMillis()
-                val onPreview: (String, Int) -> Unit = { preview, totalChars ->
-                    updateStreamingPreview(preview, storyId, totalChars, expectedChars)
-                }
-                val onPhase: (StoryGenPhase) -> Unit = { phase -> updatePhase(storyId, phase) }
-                if (freshStory.cachedChapterCount == 0) {
-                    service.generateFirstChapter(freshStory, now, onPreview, onPhase)
-                } else {
-                    service.generateNextChapter(freshStory, now, onPreview, onPhase)
+            // 自动重试一次（瞬时失败：超时/网络/5xx/空响应）；首字看门狗：构思段无任何预览
+            // 超过上限即判卡死取消重试，不再无限停在「正在构思剧情」。
+            var attempt = 0
+            lateinit var chapter: com.situ.aichat.data.local.entity.StoryChapterEntity
+            while (true) {
+                attempt++
+                try {
+                    chapter = withTimeout(StoryGenerationProgressLogic.generationTimeoutMs(thinking)) {
+                        coroutineScope {
+                            val firstPreview = CompletableDeferred<Unit>()
+                            val gen = async {
+                                val now = System.currentTimeMillis()
+                                val onPreview: (String, Int) -> Unit = { preview, totalChars ->
+                                    if (!firstPreview.isCompleted) firstPreview.complete(Unit)
+                                    updateStreamingPreview(preview, storyId, totalChars, expectedChars)
+                                }
+                                val onPhase: (StoryGenPhase) -> Unit = { phase -> updatePhase(storyId, phase) }
+                                try {
+                                    if (freshStory.cachedChapterCount == 0) {
+                                        service.generateFirstChapter(freshStory, now, onPreview, onPhase)
+                                    } else {
+                                        service.generateNextChapter(freshStory, now, onPreview, onPhase)
+                                    }
+                                } finally {
+                                    if (!firstPreview.isCompleted) firstPreview.complete(Unit)
+                                }
+                            }
+                            try {
+                                withTimeout(if (thinking) 300_000L else 150_000L) { firstPreview.await() }
+                            } catch (e: TimeoutCancellationException) {
+                                gen.cancel()
+                                throw StoryGenerationError.Timeout
+                            }
+                            gen.await()
+                        }
+                    }
+                    break
+                } catch (e: Exception) {
+                    val transient = e is TimeoutCancellationException || e is java.io.IOException ||
+                        e === StoryGenerationError.Timeout || e === StoryGenerationError.EmptyResponse ||
+                        e === StoryGenerationError.InvalidResponse ||
+                        (e is com.situ.aichat.data.remote.llm.LlmError.Http && (e.statusCode == 429 || e.statusCode in 500..599))
+                    if (!transient || attempt >= 2) throw e
+                    Log.w(TAG, "故事生成瞬时失败自动重试 story=${storyId.take(8)} attempt=$attempt: ${e.message}")
+                    _activeGenerations.update { cur ->
+                        cur[storyId]?.let { cur + (storyId to it.copy(genPhase = StoryGenPhase.PREPARING, phase = "生成中断，自动重试中…", streamingPreview = "")) } ?: cur
+                    }
+                    delay(3_000L)
                 }
             }
 

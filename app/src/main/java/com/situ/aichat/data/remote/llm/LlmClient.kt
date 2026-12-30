@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -27,6 +29,9 @@ import java.net.SocketTimeoutException
 import java.net.URI
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.coroutineContext
 import kotlin.math.max
 import kotlin.math.pow
@@ -277,7 +282,7 @@ class LlmClient(
             }
             try {
                 val request = buildPostRequest(url, config, bodyJson, sessionKey)
-                client.newCall(request).execute().use { resp ->
+                client.newCall(request).awaitResponse().use { resp ->
                     when {
                         resp.code == 200 -> {
                             val raw = resp.body.string()
@@ -330,7 +335,7 @@ class LlmClient(
             }
             try {
                 val request = buildPostRequest(url, config, bodyJson, sessionKey)
-                val response = client.newCall(request).execute()
+                val response = client.newCall(request).awaitResponse()
                 when {
                     response.code == 200 -> return response
                     response.code == 429 || response.code in 500..599 -> {
@@ -351,6 +356,20 @@ class LlmClient(
             }
         }
         throw lastError
+    }
+
+
+    /** 可取消的异步执行：协程取消/超时即 Call.cancel()，不再被阻塞 execute() 卡住（故事生成卡死修复）。 */
+    private suspend fun Call.awaitResponse(): Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { runCatching { cancel() } }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+            override fun onResponse(call: Call, response: Response) {
+                if (cont.isActive) cont.resume(response) else response.close()
+            }
+        })
     }
 
     // MARK: - Request building

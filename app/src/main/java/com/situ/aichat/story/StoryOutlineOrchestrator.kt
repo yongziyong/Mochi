@@ -8,6 +8,8 @@ import com.situ.aichat.data.remote.llm.LlmClient
 import com.situ.aichat.diagnostics.ContextLogService
 import com.situ.aichat.diagnostics.LogSource
 import com.situ.aichat.data.repository.StoryRepository
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -158,7 +160,8 @@ class StoryOutlineOrchestrator @Inject constructor(
         return try {
             var finishReason: String? = null
             // 批 D 上下文日志：主生成（大纲）经 contextLog 落库（source=STORY_GENERATION·用户级 characterName=""·重任务截断）。
-            val response = contextLog.completion(
+            // 大纲限时：失败不阻塞章节，绝不让构思段无限卡住（思考180s/普通90s）。
+            val response = withTimeout(if (config.isThinkingModel) 180_000L else 90_000L) { contextLog.completion(
                 source = LogSource.STORY_GENERATION,
                 characterName = "",
                 config = config,
@@ -169,7 +172,7 @@ class StoryOutlineOrchestrator @Inject constructor(
                 maxTokens = StoryGenerationPromptBuilder
                     .preferredCompressionMaxTokens(OUTLINE_BASE_MAX_TOKENS, config.isThinkingModel),
                 onFinishReason = { finishReason = it },
-            )
+            ) }
             val cleaned = StoryTextCleaning.cleanContentThinkingTags(response).trim()
             if (cleaned.isEmpty()) {
                 Log.w(TAG, "大纲生成返回为空，跳过")
@@ -181,6 +184,9 @@ class StoryOutlineOrchestrator @Inject constructor(
                 return null
             }
             cleaned
+        } catch (e: TimeoutCancellationException) {
+            Log.w(TAG, "大纲生成超时，跳过不阻塞章节")
+            null
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             // 取消如实传播（照 [StoryGenerationService.requestCreation] 范式）：吞掉它会让上层协程
             // 在已取消的状态下继续跑，还把取消误记成一次「大纲生成失败」。
