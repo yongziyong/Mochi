@@ -1,0 +1,85 @@
+name: Release Mochi slim
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore upstream binary assets (models/images/native libs not stored as text snapshot)
+        uses: actions/checkout@v4
+        with:
+          repository: mingchen666/AI-Pocket-Chat
+          path: upstream
+      - name: Copy binary assets from upstream GPL-3.0 source
+        run: |
+          python3 - <<'PY'
+          import os, shutil
+          for root, dirs, files in os.walk('upstream'):
+              if '.git' in dirs: dirs.remove('.git')
+              for name in files:
+                  src=os.path.join(root,name)
+                  rel=os.path.relpath(src,'upstream')
+                  if os.path.exists(rel): continue
+                  try:
+                      data=open(src,'rb').read()
+                      data.decode('utf-8')
+                      if b'\0' in data: raise ValueError
+                      continue
+                  except Exception:
+                      os.makedirs(os.path.dirname(rel) or '.', exist_ok=True)
+                      shutil.copy2(src,rel)
+          PY
+          rm -rf upstream
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "21"}
+      - name: Install Android SDK 37
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37" "build-tools;35.0.0" || true
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+      - name: Slim and collect components
+        run: |
+          python3 - <<'PY'
+          import zipfile,glob,shutil,os
+          src=glob.glob('app/build/outputs/apk/debug/*.apk')[0]
+          zin=zipfile.ZipFile(src)
+          with zipfile.ZipFile('Mochi-slim-unsigned.apk','w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+              for i in zin.infolist():
+                  if i.filename.startswith('assets/models/') and i.filename.endswith('.onnx'): continue
+                  if i.filename.startswith('META-INF/') and i.filename not in ('META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory','META-INF/services/kotlinx.coroutines.CoroutineExceptionHandler') and not i.filename.startswith('META-INF/services/'): continue
+                  data=zin.read(i.filename)
+                  if i.filename=='resources.arsc' or i.filename.endswith('.so'):
+                      z.writestr(zipfile.ZipInfo(i.filename),data,compress_type=zipfile.ZIP_STORED)
+                  else:
+                      z.writestr(i.filename,data)
+          os.makedirs('release-assets',exist_ok=True)
+          for p in [
+            'app/src/main/assets/models/stt/encoder.int8.onnx',
+            'app/src/main/assets/models/stt/decoder.onnx',
+            'app/src/main/assets/models/stt/joiner.int8.onnx',
+            'app/src/main/assets/models/stt/tokens.txt',
+            'app/src/main/assets/models/stt/silero_vad.onnx',
+            'app/src/main/assets/models/bge-small-zh-v1.5/model_quantized.onnx',
+            'app/src/main/assets/models/bge-small-zh-v1.5/vocab.txt']:
+              shutil.copy2(p,'release-assets/'+os.path.basename(p))
+          PY
+          BT=$ANDROID_HOME/build-tools/35.0.0
+          $BT/zipalign -f -P 16 4 Mochi-slim-unsigned.apk Mochi-slim-aligned.apk
+          keytool -genkeypair -keystore /tmp/mochi.keystore -alias mochi -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mochi" -storepass android -keypass android
+          $BT/apksigner sign --ks /tmp/mochi.keystore --ks-key-alias mochi --ks-pass pass:android --key-pass pass:android --out Mochi-slim.apk Mochi-slim-aligned.apk
+          ls -lh Mochi-slim.apk release-assets/
+      - name: Upload Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', github.run_number) }}
+          name: Mochi slim ${{ github.ref_name }}
+          files: |
+            Mochi-slim.apk
+            release-assets/*
+          body: "Mochi瘦身版+离线组件（语音识别/向量记忆）。App内设置→日历与提醒→组件下载，多加速通道自动选最快+断点续传。基于 mingchen666/AI-Pocket-Chat，GPL-3.0。CI签名与本地包可能不同，覆盖安装报签名不一致时先卸载旧版（数据会清）。"
