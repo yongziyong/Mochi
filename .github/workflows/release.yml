@@ -3,15 +3,20 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-permissions:
-  contents: write
+permissions: {}
+concurrency:
+  group: mochi-release
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Restore upstream binary assets (models/images/native libs not stored as text snapshot)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: mingchen666/AI-Pocket-Chat
           path: upstream
@@ -35,7 +40,7 @@ jobs:
                       shutil.copy2(src,rel)
           PY
           rm -rf upstream
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with: {distribution: temurin, java-version: "21"}
       - name: Install Android SDK 37
         run: |
@@ -75,7 +80,7 @@ jobs:
           $BT/apksigner sign --ks /tmp/mochi.keystore --ks-key-alias mochi --ks-pass pass:android --key-pass pass:android --out Mochi-slim.apk Mochi-slim-aligned.apk
           ls -lh Mochi-slim.apk release-assets/
       - name: Upload Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', github.run_number) }}
           name: Mochi slim ${{ github.ref_name }}
